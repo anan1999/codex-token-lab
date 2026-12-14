@@ -1,10 +1,6 @@
 # Codex Token Lab
 
-Reproducible experiments and small, Codex-native tools for reducing unnecessary context use.
-
-Read the [measured results](RESULTS.md) before installing anything. In this pilot, no
-configuration won across every task; Codex already suppressed a large test output on its own.
-The [GitHub research inventory](RESEARCH.md) explains which approaches informed the tests.
+Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
 
 ## Scope
 
@@ -70,3 +66,4 @@ Each run has the same model, reasoning effort, prompt, base fixture, and local C
 the variant controls only project instructions, skills, and one bounded log helper. Since model
 behavior varies, use repeated runs before making strong claims. Compare token use only among
 variants that completed the task correctly.
+
