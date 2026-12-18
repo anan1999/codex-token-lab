@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/skillctl
-          ref: 91938bf0a5de4b7a79f353f3e403342e2f345995
+          ref: 9a193efb1f899d9a16921bd41494ef4c8c3049bb
           path: .case/budget-skillctl
           persist-credentials: false
       - run: cmp budget_report.py .case/budget-skillctl/budget_report.py
