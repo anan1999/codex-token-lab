@@ -2,6 +2,10 @@
 
 Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
 
+## Real project case study
+
+[Reviewing a real skillctl update](cases/skillctl-review/README.md) took **37.03% fewer input tokens** when we supplied the changed lines instead of both complete skill folders. A scoped Git diff saved 36.98%. All nine live Codex reviews passed the same checks. The case includes per-run counts and a reproducible offline audit.
+
 ## Offline integration
 
 Run `python benchmark.py --offline-demo` to print four **synthetic** records. This fixed example makes no model calls and writes no files. Add `--plan plan.json` to link a saved [agentctl](https://github.com/anan1999/agentctl) plan with [skillctl](https://github.com/anan1999/skillctl) fingerprints. Only the plan ID and selected skill names and hashes are copied. The benchmark keeps its own controlled fixtures and does not execute skills from the plan.

@@ -1,5 +1,7 @@
 # Pilot results — 2026-10-12
 
+For a separate experiment on public project history, see the [skillctl review case](cases/skillctl-review/README.md). Its CLI version, task and input formats differ from this pilot.
+
 Twenty-four Codex runs: four tasks, two runs per applicable variant. Every run completed its
 task correctly. The second pass reversed variant order. These are exploratory measurements,
 not statistically reliable estimates of savings in other repositories.
