@@ -22,3 +22,26 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -B -X utf8 -m unittest discover -v
       - run: python -B -X utf8 benchmark.py --offline-demo
+  review-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/skillctl
+          ref: 1425718560e1e63d3f4220bee39c3ab1b5275a29
+          fetch-depth: 0
+          path: .case/skillctl
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/agentctl
+          ref: 7290269ab73f862ceb89116bca7b79fc7f3d2784
+          path: .case/agentctl
+          persist-credentials: false
+      - run: python -B -X utf8 check_review.py .case/skillctl .case/agentctl
