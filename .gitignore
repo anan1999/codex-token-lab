@@ -1,4 +1,7 @@
 __pycache__/
 runs/
 results.json
+results.lock
+results.tmp
+plan.json
 *.pyc

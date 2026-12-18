@@ -5,7 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shutil
+import hashlib
+from uuid import uuid4
 import subprocess
 import time
 from pathlib import Path
@@ -141,8 +142,6 @@ def put(path: Path, content: str) -> None:
 
 
 def make_fixture(path: Path, task: str, variant: str) -> None:
-    if path.exists():
-        shutil.rmtree(path)
     path.mkdir(parents=True)
     put(path / "README.md", "# Small checkout service\n\nUse Python standard library only.\n")
     put(path / "src" / "store" / "checkout" / "fees.py", """def shipping_fee(subtotal: int) -> int:
@@ -262,8 +261,8 @@ if __name__ == '__main__':
         put(path / ".agents" / "skills" / "quiet-test-runner" / "scripts" / "quiet_test.py", QUIET_TEST)
 
 
-def run_one(task: str, variant: str, repeat: int, model: str, timeout: int) -> dict:
-    run_id = f"{task}__{variant}__{repeat}"
+def run_one(task: str, variant: str, repeat: int, model: str, timeout: int, meta: dict) -> dict:
+    run_id = f"{meta['batch_id']}__{task}__{variant}__{repeat}"
     path = RUNS / run_id
     make_fixture(path, task, variant)
     prompts = {
@@ -329,14 +328,66 @@ def run_one(task: str, variant: str, repeat: int, model: str, timeout: int) -> d
         correct = "CHECKOUT_REGION" in final and bool(re.search(r"1790|1789|1791|config.py", final))
         test_claim = None
     record = {
-        "run_id": run_id, "task": task, "variant": variant, "repeat": repeat,
+        **meta, "run_id": run_id, "task": task, "variant": variant, "repeat": repeat,
         "model": model, "exit_code": exit_code, "elapsed_seconds": elapsed,
-        "usage": usage, "correct": correct, "mentions_test": test_claim,
+        "usage": usage, "correct": correct if exit_code == 0 else None, "mentions_test": test_claim,
         "tool_events": len(tool_events), "final": final, "stderr_tail": stderr[-1500:],
     }
     put(path / "events.jsonl", stdout)
     put(path / "result.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     return record
+
+
+def read_plan(path):
+    if path is None:
+        return {"plan_id": None, "skills": []}
+    plan = json.loads(path.read_text(encoding="utf-8-sig"))
+    if (not isinstance(plan, dict) or not isinstance(plan.get("id"), str)
+            or not re.fullmatch("[0-9a-f]{32}", plan["id"])
+            or not isinstance(plan.get("skills"), list)):
+        raise ValueError("Expected JSON from agentctl plan --save")
+    skills = {}
+    for row in plan["skills"]:
+        if (not isinstance(row, dict) or not isinstance(row.get("name"), str)
+                or not re.fullmatch("[a-z0-9][a-z0-9_-]{0,79}", row["name"])
+                or row["name"] in skills or not isinstance(row.get("sha256"), str)
+                or not re.fullmatch("[0-9a-f]{64}", row["sha256"])):
+            raise ValueError("Expected unique skill names and hashes from skillctl list --catalog")
+        skills[row["name"]] = row["sha256"]
+    return {"plan_id": plan["id"], "skills": [
+        {"name": name, "sha256": digest} for name, digest in sorted(skills.items())]}
+
+
+def metadata(plan, synthetic=False):
+    return dict(read_plan(plan), schema="codex-token-lab.result.v1",
+                batch_id=uuid4().hex, synthetic=synthetic, effort="low",
+                benchmark_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+
+
+def offline_demo(meta):
+    """Two illustrative repeats. Never touch runs, results or a model."""
+    return [dict(meta, run_id=f"{meta['batch_id']}__bugfix__{variant}__{repeat}",
+                 task="bugfix", variant=variant, repeat=repeat, model="synthetic",
+                 exit_code=0, correct=True, usage={"input_tokens": tokens})
+            for repeat, counts in enumerate(((100, 80), (100, 110)), 1)
+            for variant, tokens in zip(("baseline", "lean-agents"), counts)]
+
+
+def save_result(path, result):
+    """Serialize local writers. A failed append still leaves the per-run record."""
+    lock = path.with_suffix(".lock")
+    with lock.open("x"):
+        pass
+    tmp = path.with_suffix(".tmp")
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        if not isinstance(rows, list):
+            raise ValueError("Expected an array in results.json")
+        rows.append(result)
+        put(tmp, json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+        tmp.replace(path)
+    finally:
+        lock.unlink()
 
 
 def main() -> None:
@@ -347,29 +398,44 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--start-repeat", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--max-runs", type=int, default=12)
+    parser.add_argument("--plan", type=Path, help="Saved agentctl plan JSON, for attribution only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepare-only", action="store_true")
+    mode.add_argument("--offline-demo", action="store_true", help="Print a fixed synthetic example and exit")
     args = parser.parse_args()
-    RUNS.mkdir(exist_ok=True)
-    results_file = ROOT / "results.json"
-    results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else []
+    try:
+        meta = metadata(args.plan, args.offline_demo)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    if args.offline_demo:
+        print(json.dumps(offline_demo(meta)))
+        return
+    if min(args.repeats, args.start_repeat, args.timeout, args.max_runs) < 1:
+        parser.error("Run counts, starting repeat and timeout must be positive")
+    combinations = []
     for task in args.tasks:
         if task == "noisy-tests":
-            default_variants = ("baseline", "quiet-test-skill")
+            allowed = ("baseline", "quiet-test-skill")
         elif task == "session-resume":
-            default_variants = ("full-history", "handoff-file")
+            allowed = ("full-history", "handoff-file")
         else:
-            default_variants = VARIANTS[:4]
-        for variant in args.variants or default_variants:
-            for repeat in range(args.start_repeat, args.start_repeat + args.repeats):
-                if args.prepare_only:
-                    make_fixture(RUNS / f"{task}__{variant}__{repeat}", task, variant)
-                    continue
-                print(f"Running {task} / {variant} / {repeat}", flush=True)
-                result = run_one(task, variant, repeat, args.model, args.timeout)
-                results = [old for old in results if old["run_id"] != result["run_id"]]
-                results.append(result)
-                print(json.dumps({k: result[k] for k in ("run_id", "correct", "elapsed_seconds", "usage")}), flush=True)
-                put(results_file, json.dumps(results, indent=2, ensure_ascii=False) + "\n")
+            allowed = VARIANTS[:4]
+        for variant in args.variants or allowed:
+            if variant not in allowed or (task, variant) in combinations:
+                parser.error(f"Unsupported or duplicate combination: {task} / {variant}")
+            combinations.append((task, variant))
+    if len(combinations) * args.repeats > args.max_runs:
+        parser.error("Experiment exceeds --max-runs")
+    for task, variant in combinations:
+        for repeat in range(args.start_repeat, args.start_repeat + args.repeats):
+            if args.prepare_only:
+                make_fixture(RUNS / meta["batch_id"] / f"{task}__{variant}__{repeat}", task, variant)
+                continue
+            print(f"Running {task} / {variant} / {repeat}", flush=True)
+            result = run_one(task, variant, repeat, args.model, args.timeout, meta)
+            save_result(ROOT / "results.json", result)
+            print(json.dumps({k: result[k] for k in ("run_id", "correct", "elapsed_seconds", "usage")}), flush=True)
 
 
 if __name__ == "__main__":
