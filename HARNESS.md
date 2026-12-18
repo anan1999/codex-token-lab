@@ -1,5 +1,7 @@
 # Harness benchmarks
 
+[Pi vs Codex on a real skillctl change](cases/pi-codex-review/README.md) uses a text-only review with supplied evidence. The [Pi adapter](https://github.com/anan1999/agentctl/blob/main/docs/pi-adapter.md) cannot edit files or inspect a workspace, so use the dedicated review runner for this adapter. The general fixture commands below require adapters with access to the fixture files.
+
 The default engine remains the local Codex CLI. An explicitly selected [Harness Adapter v1](https://github.com/anan1999/agentctl/blob/main/docs/harness-v1.md) can run the same fixtures in a different harness. Use only reviewed local executables. They inherit your account's permissions and environment. A temporary fixture directory does not provide OS isolation.
 
 ## Compare two adapters

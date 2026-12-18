@@ -45,3 +45,10 @@ jobs:
           path: .case/agentctl
           persist-credentials: false
       - run: python -B -X utf8 check_review.py .case/skillctl .case/agentctl
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/agentctl
+          ref: 68afc055e5fce110fa386517870b667f834fef49
+          path: .case/pi-agentctl
+          persist-credentials: false
+      - run: python -B -X utf8 check_pi_review.py .case/skillctl .case/pi-agentctl

@@ -2,6 +2,12 @@
 
 Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
 
+## Live Pi vs Codex review
+
+[Read the six paired reviews](cases/pi-codex-review/README.md) · [Inspect the measured records](cases/pi-codex-review/runs.json)
+
+Both sides passed 6/6 on one public skillctl change. Pi used **30,493 total tokens** and Codex CLI used **123,207**. Pi disabled tools and discovery. The 75.25% difference describes this text-only setup. A different system context or a tool-heavy task can change the result.
+
 ## Try another harness
 
 [Run a matched harness comparison](HARNESS.md) or [try the offline integration](https://github.com/anan1999/agentctl/blob/main/docs/harness-v1.md). Pass local adapter profiles explicitly. Existing Codex commands keep their default engine.
