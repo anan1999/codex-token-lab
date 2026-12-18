@@ -2,6 +2,12 @@
 
 Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
 
+## Offline integration
+
+Run `python benchmark.py --offline-demo` to print four **synthetic** records. This fixed example makes no model calls and writes no files. Add `--plan plan.json` to link a saved [agentctl](https://github.com/anan1999/agentctl) plan with [skillctl](https://github.com/anan1999/skillctl) fingerprints. Only the plan ID and selected skill names and hashes are copied. The benchmark keeps its own controlled fixtures and does not execute skills from the plan.
+
+[Follow the offline walkthrough](https://github.com/anan1999/agentctl/blob/main/docs/integration.md) to compare two variants. Each invocation has a new batch ID. Keep comparisons within one batch. Every v1 record identifies the benchmark script, model, effort, task, variant and repeat. A nonzero exit leaves correctness unknown. Treat fixture checks separately from independent review.
+
 ## Scope
 
 This repository compares a plain Codex run with a short `AGENTS.md`, a broad always-on skill,
@@ -47,7 +53,7 @@ python benchmark.py --model gpt-6-luna --tasks bugfix log-triage --variants targ
 ```
 
 The script creates an isolated folder per run under `runs/`, records Codex JSON events locally,
-checks the resulting answer or code, and writes `results.json`. These local results and raw
+checks the resulting answer or code, and appends to `results.json` without replacing earlier runs. Each batch uses unique run folders. The default limit is 12 calls with a 180-second timeout per Codex call. Set `--max-runs` and `--timeout` explicitly for larger experiments. These local results and raw
 events may contain environment details and are intentionally ignored by Git. `RESULTS.md`
 contains the reviewed, shareable measurements.
 
@@ -62,7 +68,7 @@ run `python benchmark.py --tasks log-triage --variants baseline lean-agents`.
 - `correct`: task-specific correctness check.
 - `elapsed_seconds`: wall time, including tool calls.
 
-Each run has the same model, reasoning effort, prompt, base fixture, and local Codex setup;
+Within a task, hold the model, reasoning effort, base fixture and local Codex setup fixed. The session-resume prompts differ by design. For other tasks,
 the variant controls only project instructions, skills, and one bounded log helper. Since model
 behavior varies, use repeated runs before making strong claims. Compare token use only among
 variants that completed the task correctly.
