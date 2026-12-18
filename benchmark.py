@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import os
+from tempfile import TemporaryDirectory
+
+import harness_v1 as protocol
 import json
 import re
 import hashlib
@@ -261,8 +265,64 @@ if __name__ == '__main__':
         put(path / ".agents" / "skills" / "quiet-test-runner" / "scripts" / "quiet_test.py", QUIET_TEST)
 
 
-def run_one(task: str, variant: str, repeat: int, model: str, timeout: int, meta: dict) -> dict:
+def run_adapter(adapter, path, prompt, model, timeout, meta, task, variant, repeat):
+    """One trusted executable per fixture. The lab, not the adapter, grades the result."""
+    request = protocol.job(adapter, "benchmark", meta["plan_id"], meta["skills"], timeout,
+                           task=prompt, role="benchmark", phase=1, responsibility="Solve the fixture",
+                           model=model, effort=meta["effort"], case=task, variant=variant, repeat=repeat)
+    try:
+        with TemporaryDirectory(prefix="lab-result-") as temp:
+            result_path = Path(temp).resolve() / "result.json"
+            proc = subprocess.run(adapter["argv"], cwd=path, timeout=timeout,
+                                  env={**os.environ, "AGENTCTL_RESULT_FILE": str(result_path)},
+                                  input=json.dumps(request).encode("utf-8") + b"\n",
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if proc.returncode:
+                return proc.returncode, {}, "", "nonzero_exit"
+            report = protocol.result(result_path, request, adapter)
+            if report["status"] != "completed":
+                return 1, {}, "", "adapter_failed"
+            if report["actual_model"] != model or report["actual_effort"] != meta["effort"]:
+                return 1, {}, "", "unconfirmed_model_or_effort"
+            usage = {key: report[key] for key in ("input_tokens", "output_tokens")}
+            return 0, usage, report["final"] or "", ""
+    except subprocess.TimeoutExpired:
+        return 124, {}, "", "timeout"
+    except (ValueError, OSError, RecursionError, subprocess.SubprocessError):
+        return 1, {}, "", "invalid_adapter_execution"
+
+
+def run_codex(path, prompt, model, timeout):
+    cmd = ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--json",
+           "--sandbox", "workspace-write", "--model", model,
+           "--config", 'model_reasoning_effort="low"', prompt]
+    try:
+        proc = subprocess.run(cmd, cwd=path, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout)
+        stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        stdout = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr = (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        exit_code = 124
+    events = []
+    for line in stdout.splitlines():
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    usage = next((e.get("usage", {}) for e in reversed(events) if e.get("type") == "turn.completed"), {})
+    messages = [e["item"].get("text", "") for e in events
+                if e.get("type") == "item.completed" and e.get("item", {}).get("type") == "agent_message"]
+    tool_events = [e for e in events if e.get("type") == "item.completed" and
+                   e.get("item", {}).get("type") not in ("agent_message", None)]
+    final = messages[-1] if messages else ""
+    return exit_code, usage, final, stderr, stdout, len(tool_events)
+
+
+def run_one(task: str, variant: str, repeat: int, model: str, timeout: int, meta: dict, adapter=None) -> dict:
     run_id = f"{meta['batch_id']}__{task}__{variant}__{repeat}"
+    if adapter:
+        run_id += "__" + adapter["id"]
     path = RUNS / run_id
     make_fixture(path, task, variant)
     prompts = {
@@ -284,32 +344,17 @@ def run_one(task: str, variant: str, repeat: int, model: str, timeout: int, meta
             prompt = "Continue the previously agreed promotion change. Read HANDOFF.md, implement its verified decision, and run the relevant test."
     else:
         prompt = prompts[task]
-    cmd = ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--json",
-           "--sandbox", "workspace-write", "--model", model,
-           "--config", 'model_reasoning_effort="low"', prompt]
     start = time.monotonic()
-    try:
-        proc = subprocess.run(cmd, cwd=path, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout)
-        stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        stdout = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-        stderr = (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-        exit_code = 124
+    if adapter is None:
+        exit_code, usage, final, stderr, stdout, tool_count = run_codex(path, prompt, model, timeout)
+    else:
+        exit_code, usage, final, stderr = run_adapter(adapter, path, prompt, model, timeout, meta,
+                                                     task, variant, repeat)
+        stdout, tool_count = "", None
     elapsed = round(time.monotonic() - start, 2)
-    events = []
-    for line in stdout.splitlines():
-        try:
-            events.append(json.loads(line))
-        except json.JSONDecodeError:
-            pass
-    usage = next((e.get("usage", {}) for e in reversed(events) if e.get("type") == "turn.completed"), {})
-    messages = [e["item"].get("text", "") for e in events
-                if e.get("type") == "item.completed" and e.get("item", {}).get("type") == "agent_message"]
-    tool_events = [e for e in events if e.get("type") == "item.completed" and
-                   e.get("item", {}).get("type") not in ("agent_message", None)]
-    final = messages[-1] if messages else ""
-    if task == "bugfix":
+    if exit_code:
+        correct = test_claim = None
+    elif task == "bugfix":
         verify = subprocess.run(["python", "-m", "unittest", "discover", "-s", "tests"],
                                 cwd=path, capture_output=True, text=True)
         correct = verify.returncode == 0 and "return 0 if subtotal >= 50" in (path / "src/store/checkout/fees.py").read_text(encoding="utf-8")
@@ -331,7 +376,7 @@ def run_one(task: str, variant: str, repeat: int, model: str, timeout: int, meta
         **meta, "run_id": run_id, "task": task, "variant": variant, "repeat": repeat,
         "model": model, "exit_code": exit_code, "elapsed_seconds": elapsed,
         "usage": usage, "correct": correct if exit_code == 0 else None, "mentions_test": test_claim,
-        "tool_events": len(tool_events), "final": final, "stderr_tail": stderr[-1500:],
+        "tool_events": tool_count, "final": final, "stderr_tail": stderr[-1500:],
     }
     put(path / "events.jsonl", stdout)
     put(path / "result.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
@@ -354,7 +399,12 @@ def read_plan(path):
                 or not re.fullmatch("[0-9a-f]{64}", row["sha256"])):
             raise ValueError("Expected unique skill names and hashes from skillctl list --catalog")
         skills[row["name"]] = row["sha256"]
-    return {"plan_id": plan["id"], "skills": [
+    binding = {"harness": protocol.identifier(plan["harness"])} if "harness" in plan else {}
+    if "synthetic" in plan:
+        if type(plan["synthetic"]) is not bool:
+            raise ValueError("Invalid plan evidence type")
+        binding["plan_synthetic"] = plan["synthetic"]
+    return {**binding, "plan_id": plan["id"], "skills": [
         {"name": name, "sha256": digest} for name, digest in sorted(skills.items())]}
 
 
@@ -393,6 +443,8 @@ def save_result(path, result):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="gpt-6-luna")
+    parser.add_argument("--adapter", type=Path, help="Trusted harness.adapter.v1 file (default: Codex CLI)")
+    parser.add_argument("--against-adapter", type=Path, help="Run a second adapter on each identical fixture")
     parser.add_argument("--tasks", nargs="+", choices=TASKS, default=list(TASKS))
     parser.add_argument("--variants", nargs="+", choices=VARIANTS)
     parser.add_argument("--repeats", type=int, default=1)
@@ -405,8 +457,28 @@ def main() -> None:
     mode.add_argument("--offline-demo", action="store_true", help="Print a fixed synthetic example and exit")
     args = parser.parse_args()
     try:
-        meta = metadata(args.plan, args.offline_demo)
-    except (ValueError, OSError) as error:
+        if args.against_adapter and not args.adapter:
+            parser.error("--against-adapter requires --adapter")
+        if args.adapter and args.offline_demo:
+            parser.error("--offline-demo cannot run a harness")
+        adapter = protocol.profile(protocol.read_json(args.adapter), "benchmark") if args.adapter else None
+        meta = metadata(args.plan, args.offline_demo or bool(adapter and adapter["synthetic"]))
+        plan_synthetic = meta.pop("plan_synthetic", None)
+        if not args.offline_demo and plan_synthetic is not None and plan_synthetic != meta["synthetic"]:
+            parser.error("Plan and adapter evidence types do not match")
+        adapters = [adapter]
+        if args.against_adapter:
+            other = protocol.profile(protocol.read_json(args.against_adapter), "benchmark")
+            if ("harness" in meta or other["id"] == adapter["id"]
+                    or other["synthetic"] != adapter["synthetic"]):
+                parser.error("Pair distinct harness IDs of the same evidence type with an unbound plan")
+            adapters.append(other)
+        if not args.offline_demo:
+            harness = adapter["id"] if adapter else "codex"
+            if meta.get("harness", harness) != harness:
+                parser.error("Plan and benchmark harness do not match")
+            meta["harness"] = harness
+    except (ValueError, OSError, RecursionError) as error:
         parser.error(str(error))
     if args.offline_demo:
         print(json.dumps(offline_demo(meta)))
@@ -425,17 +497,24 @@ def main() -> None:
             if variant not in allowed or (task, variant) in combinations:
                 parser.error(f"Unsupported or duplicate combination: {task} / {variant}")
             combinations.append((task, variant))
-    if len(combinations) * args.repeats > args.max_runs:
+    if len(combinations) * args.repeats * len(adapters) > args.max_runs:
         parser.error("Experiment exceeds --max-runs")
+    failed = False
     for task, variant in combinations:
         for repeat in range(args.start_repeat, args.start_repeat + args.repeats):
             if args.prepare_only:
                 make_fixture(RUNS / meta["batch_id"] / f"{task}__{variant}__{repeat}", task, variant)
                 continue
-            print(f"Running {task} / {variant} / {repeat}", flush=True)
-            result = run_one(task, variant, repeat, args.model, args.timeout, meta)
-            save_result(ROOT / "results.json", result)
-            print(json.dumps({k: result[k] for k in ("run_id", "correct", "elapsed_seconds", "usage")}), flush=True)
+            for engine in adapters:
+                current = dict(meta, harness=engine["id"] if engine else "codex")
+                print(f"Running {current['harness']} / {task} / {variant} / {repeat}", flush=True)
+                result = run_one(task, variant, repeat, args.model, args.timeout, current, engine)
+                failed |= result["exit_code"] != 0
+                save_result(ROOT / "results.json", result)
+                print(json.dumps({k: result[k] for k in ("run_id", "correct", "elapsed_seconds", "usage")}), flush=True)
+
+    if failed and adapter:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

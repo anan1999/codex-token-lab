@@ -2,6 +2,10 @@
 
 Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
 
+## Try another harness
+
+[Run a matched harness comparison](HARNESS.md) or [try the offline integration](https://github.com/anan1999/agentctl/blob/main/docs/harness-v1.md). Pass local adapter profiles explicitly. Existing Codex commands keep their default engine.
+
 ## Real project case study
 
 [Reviewing a real skillctl update](cases/skillctl-review/README.md) took **37.03% fewer input tokens** when we supplied the changed lines instead of both complete skill folders. A scoped Git diff saved 36.98%. All nine live Codex reviews passed the same checks. The case includes per-run counts and a reproducible offline audit.
