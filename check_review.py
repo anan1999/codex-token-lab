@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from published_runner import published_source
 import skill_review as case
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +25,7 @@ def require(ok, message):
 def validate(rows, prompts):
     schedule = [(n, v) for n, order in enumerate(case.ORDER, 1) for v in order]
     require(len(rows) == len(schedule), "Incomplete batch")
-    fingerprint = case.digest(Path(case.__file__).read_text(encoding="utf-8"))
+    fingerprint = case.digest(published_source(case))
     batch = rows[0]["batch_id"]
     require(re.fullmatch("[0-9a-f]{32}", batch), "Invalid batch")
     for row, (n, variant) in zip(rows, schedule):

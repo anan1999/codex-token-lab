@@ -139,6 +139,11 @@ def main():
     opts = parser.parse_args()
     inputs = prompts(opts.skillctl)
     if opts.live:
+        from budget_report import require_unprotected
+        try:
+            require_unprotected()
+        except ValueError as error:
+            parser.error(str(error))
         if not opts.pi:
             parser.error("--live needs --pi")
         record(inputs, opts.live, harness_v1.profile(harness_v1.read_json(opts.pi), "benchmark"))

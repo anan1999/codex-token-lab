@@ -185,4 +185,9 @@ if __name__ == "__main__":
     for key, prompt in prompts.items():
         print(key, len(prompt.encode("utf-8")), digest(prompt))
     if args.live:
+        from budget_report import require_unprotected
+        try:
+            require_unprotected()
+        except ValueError as error:
+            parser.error(str(error))
         run(prompts, args.live)
