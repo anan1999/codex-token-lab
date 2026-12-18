@@ -52,3 +52,17 @@ jobs:
           path: .case/pi-agentctl
           persist-credentials: false
       - run: python -B -X utf8 check_pi_review.py .case/skillctl .case/pi-agentctl
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/agentctl
+          ref: a69b51740d49beec666aef9143840a8c3c5ffa8e
+          path: .case/budget-agentctl
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/skillctl
+          ref: 91938bf0a5de4b7a79f353f3e403342e2f345995
+          path: .case/budget-skillctl
+          persist-credentials: false
+      - run: cmp budget_report.py .case/budget-skillctl/budget_report.py
+      - run: python -B -X utf8 budget_audit.py --exercise .case/budget-agentctl .case/budget-skillctl

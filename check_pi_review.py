@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from published_runner import published_source
 import pi_review as run
 import skill_review as case
 
@@ -29,7 +30,7 @@ def validate(rows, prompts):
     for row, (repeat, variant, engine) in zip(rows, schedule):
         expected = dict(schema="codex-token-lab.result.v1", task=case.TASK, batch_id=batch,
                         run_id=f"{batch}__{case.TASK}__{variant}__{repeat}__{engine}",
-                        benchmark_sha256=run.fingerprint(), prompt_sha256=case.digest(prompts[variant]),
+                        benchmark_sha256=case.digest(published_source(run)), prompt_sha256=case.digest(prompts[variant]),
                         harness=engine, repeat=repeat, variant=variant, model=run.MODEL, effort=run.EFFORT,
                         plan_id=None, skills=[], synthetic=False, exit_code=0, correct=True)
         require(set(row) == set(expected) | {"elapsed_seconds", "usage"}, "Unexpected public fields")

@@ -457,6 +457,9 @@ def main() -> None:
     mode.add_argument("--offline-demo", action="store_true", help="Print a fixed synthetic example and exit")
     args = parser.parse_args()
     try:
+        if not args.offline_demo and not args.prepare_only:
+            from budget_report import require_unprotected
+            require_unprotected()
         if args.against_adapter and not args.adapter:
             parser.error("--against-adapter requires --adapter")
         if args.adapter and args.offline_demo:
