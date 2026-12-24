@@ -51,6 +51,19 @@ def exercise(agent, skill, lab):
                     or totals["interrupted" if index == 2 else "stopped"] != 1
                     or hints["projects"][slug]["recommended"]["safe-change"]["turns"] != 1):
                 raise ValueError("Consumers disagreed")
+        # Pass a deterministic Desktop sample through both readers after testing the original hooks.
+        native = next(t for t in report["turns"] if t["state"] == "stopped")
+        native["desktop"] = dict(status="verified", events=1, reads=["sample-read"],
+                                 usage=dict(input_tokens=100, cached_input_tokens=75, output_tokens=10,
+                                            reasoning_output_tokens=3, total_tokens=110))
+        report["schema"] = "agentctl.daily.v2"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        observed = run(folder, [skill/"skill_manage.py", "daily", "--report", path])
+        measured = run(folder, [lab/"daily_audit.py", path])
+        slug = native["project"]
+        if (measured["projects"][slug]["reported_tokens"] != 110
+                or observed["projects"][slug]["observed_reads"]["sample-read"]["turns"] != 1):
+            raise ValueError("Desktop readers disagreed")
         return dict(offline=True, projects=report["projects"], turns=3, model_calls=0)
 
 

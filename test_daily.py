@@ -39,3 +39,45 @@ class TestDaily(unittest.TestCase):
         self.assertEqual((group["turns"], group["hook"], group["exec"]), (4, 3, 1))
         self.assertEqual((group["started"], group["stopped"], group["interrupted"]), (1, 2, 1))
         self.assertEqual((group["reported_tokens"], group["unmeasured_turns"]), (34, 3))
+
+    def desktop_doc(self):
+        sample = dict(status="verified", events=2, reads=["real-read"],
+                      usage=dict(input_tokens=100, cached_input_tokens=80, output_tokens=7,
+                                 reasoning_output_tokens=4, total_tokens=107))
+        return dict(self.doc, schema="agentctl.daily.v2", turns=[dict(self.row, desktop=sample)])
+
+    def test_desktop_validation(self):
+        doc = self.desktop_doc()
+        validate(doc)
+        row = doc["turns"][0]
+        for bad in [dict(reads=["../secret"]), dict(prompt="private"), dict(status="pending"),
+                    dict(events=False), dict(events=0), dict(usage=None)]:
+            with self.assertRaises(ValueError):
+                validate(dict(doc, turns=[dict(row, desktop=dict(row["desktop"], **bad))]))
+        for bad in [dict(total_tokens=187), dict(cached_input_tokens=101),
+                    dict(output_tokens=False), dict(reasoning_output_tokens=8)]:
+            sample = dict(row["desktop"], usage=dict(row["desktop"]["usage"], **bad))
+            with self.assertRaises(ValueError):
+                validate(dict(doc, turns=[dict(row, desktop=sample)]))
+        with self.assertRaises(ValueError):
+            validate(dict(doc, turns=[dict(row, input_tokens=100, output_tokens=7)]))
+        with self.assertRaises(ValueError):
+            validate(dict(doc, schema="agentctl.daily.v1"))
+
+    def test_mixed_coverage_and_iso_week(self):
+        from daily_audit import summarize
+        doc = self.desktop_doc()
+        row = doc["turns"][0]
+        row.update(started_ms=1609459200000, via="desktop", level="unknown", recommended=[])
+        pending = dict(row["desktop"], status="pending", usage=None)
+        doc["turns"].extend([dict(row, id="b"*64, desktop=pending),
+                             dict(self.row, id="c"*64, via="exec", recommended=[], input_tokens=13,
+                                  output_tokens=1, started_ms=row["started_ms"])])
+        report = summarize(validate(doc))
+        group = report["projects"]["demo/one"]
+        self.assertEqual(report["days_utc"]["2021-01-01"]["demo/one"], group)
+        self.assertEqual(report["weeks_utc"]["2020-W53"]["demo/one"], group)
+        self.assertEqual(group["reported_tokens"], 121)
+        self.assertEqual(group["cache_percent"], 80)
+        self.assertEqual(group["unmeasured_turns"], 1)
+        self.assertEqual(group["desktop_status"], {"verified": 1, "pending": 1})

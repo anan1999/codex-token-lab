@@ -1,29 +1,63 @@
-"""Summarize native Codex lifecycle evidence separately from scored benchmarks."""
+"""Summarize Desktop and CLI evidence without storing prompts or guessing cost."""
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 
 from daily_report import load_report
 
 
+def add(group, name, n):
+    group[name] = (group.get(name) or 0) + n
+
+
+def accumulate(groups, key, turn):
+    group = groups.setdefault(key, dict(
+        turns=0, hook=0, exec=0, desktop=0, started=0, stopped=0, interrupted=0,
+        measured_turns=0, unmeasured_turns=0, reported_tokens=None, elapsed_ms=None,
+        input_tokens=None, output_tokens=None, cached_input_tokens=None, reasoning_output_tokens=None,
+        desktop_status={}, detailed_turns=0, detailed_input_tokens=None, cache_percent=None))
+    for field in ("turns", turn["via"], turn["state"]):
+        add(group, field, 1)
+    if turn["elapsed_ms"] is not None:
+        add(group, "elapsed_ms", turn["elapsed_ms"])
+    sample = turn.get("desktop")
+    if sample:
+        add(group["desktop_status"], sample["status"], 1)
+        counts = sample["usage"]
+    else:
+        counts = turn if turn["input_tokens"] is not None else None
+    if counts is None:
+        add(group, "unmeasured_turns", 1)
+        return
+    add(group, "measured_turns", 1)
+    for name in ("input_tokens", "output_tokens"):
+        add(group, name, counts[name])
+        add(group, "reported_tokens", counts[name])
+    if sample:
+        add(group, "detailed_turns", 1)
+        add(group, "detailed_input_tokens", counts["input_tokens"])
+        for name in ("cached_input_tokens", "reasoning_output_tokens"):
+            add(group, name, counts[name])
+        if group["detailed_input_tokens"]:
+            group["cache_percent"] = round(100 * group["cached_input_tokens"] / group["detailed_input_tokens"], 2)
+
+
 def summarize(doc):
-    projects = {}
+    projects, days, weeks = {}, {}, {}
     for turn in doc["turns"]:
-        group = projects.setdefault(turn["project"], dict(
-            turns=0, hook=0, exec=0, started=0, stopped=0, interrupted=0,
-            measured_turns=0, reported_tokens=None, elapsed_ms=None))
-        group["turns"] += 1
-        group[turn["via"]] += 1
-        group[turn["state"]] += 1
-        if turn["input_tokens"] is not None:
-            group["measured_turns"] += 1
-            group["reported_tokens"] = (group["reported_tokens"] or 0) + turn["input_tokens"] + turn["output_tokens"]
-        if turn["elapsed_ms"] is not None:
-            group["elapsed_ms"] = (group["elapsed_ms"] or 0) + turn["elapsed_ms"]
-    for row in projects.values():
-        row["unmeasured_turns"] = row["turns"] - row["measured_turns"]
-    return dict(schema="token-lab.daily.v1", projects=projects,
-                scope="Elapsed time sums observed durations. Tokens cover measured turns only. Stop is not a pass.")
+        project = turn["project"]
+        seconds = turn["started_ms"] // 1000
+        if seconds > 253402300799:
+            raise ValueError("Timestamp outside calendar range")
+        date = datetime.fromtimestamp(seconds, timezone.utc).date()
+        year, week, _ = date.isocalendar()
+        accumulate(projects, project, turn)
+        accumulate(days.setdefault(date.isoformat(), {}), project, turn)
+        accumulate(weeks.setdefault(f"{year}-W{week:02d}", {}), project, turn)
+    return dict(schema="token-lab.daily.v1", projects=projects, days_utc=days, weeks_utc=weeks,
+                scope="Sampled turns by UTC start. Cached and reasoning counts are subsets for detailed turns. "
+                      "Missing usage is unknown. Stop is not a pass. Durations can overlap.")
 
 
 def main():
