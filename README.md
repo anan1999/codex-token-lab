@@ -1,5 +1,7 @@
 # Codex Token Lab
 
+[Daily Codex audit](DAILY.md) · Inspect per-project turns, interruptions and token coverage offline.
+
 [Audit protected dispatches](BUDGET.md) offline. Track reported tokens, stops and local reservations separately across Codex and OpenAI Responses.
 
 Codex Token Lab compares short project instructions, routed skills, log helpers, and cross-session handoffs on small, controlled Codex tasks. It measures task correctness alongside token use. The [pilot results](RESULTS.md) varied by task, so use them to choose what to test on your own workload. The [research inventory](RESEARCH.md) documents the approaches behind the experiments.
