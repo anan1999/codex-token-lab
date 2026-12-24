@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/agentctl
-          ref: 384c14834cc78fe1e91c87573a812d128f59b85d
+          ref: 76612662c8ca1fd254b7809fdeaa7abd08e94d8d
           path: .case/daily-agentctl
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

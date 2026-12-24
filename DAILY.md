@@ -28,3 +28,9 @@ During development, three single-turn Codex subscription reviews of public sourc
 | All | 49,401 | 25 | 49,426 |
 
 Model requested for each was gpt-6-luna at low effort, with 90 seconds per CLI invocation and no resubmissions. Input counts include the CLI context. This table contains aggregate observations, not replayable traces or proof of billing. The offline exercise covers event handling separately.
+
+## Native Codex hook check on Windows
+
+After reviewing the three commands in Codex, we tested project recognition in fresh read-only Codex CLI sessions. The first agentctl check missed its context and produced no journal row. The user hook hit its 3-second timeout during shell startup. We increased the Windows UserPromptSubmit and Stop limits to 10 seconds. Codex caps Interrupt at 3 seconds.
+
+With that change, a new check in each of the three repositories returned the expected project and both suggested skill names. Each produced one stopped hook row. All three rows had unknown token counts. They are separate from the protected CLI measurements above. We did not exercise a real interruption, desktop UI submission or skill execution in this check. The [setup guide](https://github.com/anan1999/agentctl/blob/main/docs/daily.md) explains how to check your own installation.
