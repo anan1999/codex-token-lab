@@ -66,3 +66,17 @@ jobs:
           persist-credentials: false
       - run: cmp budget_report.py .case/budget-skillctl/budget_report.py
       - run: python -B -X utf8 budget_audit.py --exercise .case/budget-agentctl .case/budget-skillctl
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/agentctl
+          ref: 384c14834cc78fe1e91c87573a812d128f59b85d
+          path: .case/daily-agentctl
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: anan1999/skillctl
+          ref: 0a69589a8e9212fb1d97eeae43df5d4f0523b5cd
+          path: .case/daily-skillctl
+          persist-credentials: false
+      - run: cmp daily_report.py .case/daily-skillctl/daily_report.py
+      - run: python -B -X utf8 daily_exercise.py .case/daily-agentctl .case/daily-skillctl .

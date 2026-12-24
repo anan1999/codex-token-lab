@@ -1,0 +1,63 @@
+"""Replay hook payloads in three trusted checkouts without granting trust or calling a model."""
+from pathlib import Path
+import argparse
+import json
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def run(directory, argv, payload=None):
+    result = subprocess.run([sys.executable, "-I", "-S", "-B", *argv] if payload else
+                            [sys.executable, "-B", "-X", "utf8", *argv],
+                            cwd=directory, input=json.dumps(payload).encode() if payload else None,
+                            capture_output=True, timeout=30, check=True)
+    return json.loads(result.stdout)
+
+
+def exercise(agent, skill, lab):
+    projects = [(agent, "agentctl"), (skill, "skillctl"), (lab, "codex-token-lab")]
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp).resolve()
+        home, codex = folder / "home", folder / "codex"
+        cli = [agent/"agentctl.py", "--home", home, "--json", "daily"]
+        for root, name in projects:
+            out = run(folder, [*cli, "register", root, "--skill", "safe-change"])
+            if out["registered"] != "anan1999/" + name:
+                raise ValueError("Unexpected GitHub origin")
+        run(folder, [*cli, "hooks", "--codex-home", codex, "--apply"])
+        script, = (home/"daily-v1").glob("*/codex_daily.py")
+        for index, (root, name) in enumerate(projects):
+            event = dict(session_id="fixture", turn_id=str(index), cwd=str(root),
+                         prompt="fixture prompt", model="gpt-example", hook_event_name="UserPromptSubmit")
+            reply = run(root, [script], event)["hookSpecificOutput"]
+            if "anan1999/" + name not in reply["additionalContext"]:
+                raise ValueError("Wrong context")
+            if run(root, [script], event):
+                raise ValueError("Duplicate context")
+            event["hook_event_name"] = "Interrupt" if index == 2 else "Stop"
+            run(root, [script], event)
+        report = run(folder, [*cli, "report"])
+        path = folder / "report.json"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        if len(report["turns"]) != 3 or "fixture" in path.read_text(encoding="utf-8"):
+            raise ValueError("Unexpected daily evidence")
+        hints = run(folder, [skill/"skill_manage.py", "daily", "--report", path])
+        summary = run(folder, [lab/"daily_audit.py", path])
+        for index, (_, name) in enumerate(projects):
+            slug = "anan1999/" + name
+            totals = summary["projects"][slug]
+            if (totals["hook"] != 1 or totals["reported_tokens"] is not None
+                    or totals["interrupted" if index == 2 else "stopped"] != 1
+                    or hints["projects"][slug]["recommended"]["safe-change"]["turns"] != 1):
+                raise ValueError("Consumers disagreed")
+        return dict(offline=True, projects=report["projects"], turns=3, model_calls=0)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("agentctl", type=Path)
+    parser.add_argument("skillctl", type=Path)
+    parser.add_argument("lab", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(exercise(args.agentctl.resolve(), args.skillctl.resolve(), args.lab.resolve())))
