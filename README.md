@@ -1,6 +1,6 @@
 # Codex Token Lab
 
-[Daily Codex audit](DAILY.md) · Inspect per-project turns, interruptions and token coverage offline.
+[Daily Codex audit](DAILY.md) · Inspect measured Desktop and CLI usage by project, UTC day and ISO week.
 
 [Audit protected dispatches](BUDGET.md) offline. Track reported tokens, stops and local reservations separately across Codex and OpenAI Responses.
 

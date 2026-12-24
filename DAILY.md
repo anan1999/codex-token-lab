@@ -34,3 +34,15 @@ Model requested for each was gpt-6-luna at low effort, with 90 seconds per CLI i
 After reviewing the three commands in Codex, we tested project recognition in fresh read-only Codex CLI sessions. The first agentctl check missed its context and produced no journal row. The user hook hit its 3-second timeout during shell startup. We increased the Windows UserPromptSubmit and Stop limits to 10 seconds. Codex caps Interrupt at 3 seconds.
 
 With that change, a new check in each of the three repositories returned the expected project and both suggested skill names. Each produced one stopped hook row. All three rows had unknown token counts. They are separate from the protected CLI measurements above. We did not exercise a real interruption, desktop UI submission or skill execution in this check. The [setup guide](https://github.com/anan1999/agentctl/blob/main/docs/daily.md) explains how to check your own installation.
+
+## Phase 1.5 Desktop reconciliation
+
+For a trusted checkout, follow the [Desktop setup and upgrade steps](https://github.com/anan1999/agentctl/blob/main/docs/daily.md#desktop-usage-and-read-evidence). With the new hooks reviewed and the origin opted in, new Desktop turns are checked automatically. To import recent turns from an existing conversation, run `anan-agentctl daily sync --limit 2` from its Codex shell tool, then export a fresh report. Keep reports private.
+
+The offline audit accepts v1 and v2. It shows projects, UTC start dates and ISO weeks within the exported sample. `measured_turns` includes protected CLI usage and verified Desktop samples. Missing, pending, interrupted and inconsistent Desktop samples are outside the token total. `desktop_status` shows coverage. `cache_percent` uses detailed input only. Do not add cached input to input or reasoning output to output. An empty sample cannot establish zero use.
+
+### What we observed
+
+Two consecutive completed turns from a real Desktop conversation contained 86 and 11 usage events. Each sum matched its cumulative delta. The next open turn stayed pending. Importing the same three records again kept three distinct rows. These are reconciliation checks, not a savings benchmark. The prior CLI-only table above is a different sample. A historical import does not demonstrate that the client invoked a trusted hook.
+
+The offline exercise also checks both consumers against a synthetic Desktop sample. It expects 110 total tokens from 100 input and 10 output, including 75 cached and 3 reasoning tokens. Successful skill file read evidence is reported separately from suggestions.
