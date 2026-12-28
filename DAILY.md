@@ -46,3 +46,9 @@ The offline audit accepts v1 and v2. It shows projects, UTC start dates and ISO 
 Two consecutive completed turns from a real Desktop conversation contained 86 and 11 usage events. Each sum matched its cumulative delta. The next open turn stayed pending. Importing the same three records again kept three distinct rows. These are reconciliation checks, not a savings benchmark. The prior CLI-only table above is a different sample. A historical import does not demonstrate that the client invoked a trusted hook.
 
 The offline exercise also checks both consumers against a synthetic Desktop sample. It expects 110 total tokens from 100 input and 10 output, including 75 cached and 3 reasoning tokens. Successful skill file read evidence is reported separately from suggestions.
+
+## Local Git and recovery
+
+v3 adds pseudonymous project IDs and the `recovered` source. Existing v1 and v2 reports still work. Days and ISO weeks use the original turn start, even if reconciliation happened later. `recovered` counts recovered rows. `recovered_verified` and `recovered_tokens` cover only those with verified counters. These tokens already contribute to `reported_tokens`. Absent evidence remains unknown.
+
+Use `anan-agentctl daily doctor` to inspect the current thread before running `anan-agentctl daily report`. A report can reconcile missing completed turns in a bounded recent window. A recovered row cannot show that a hook fired. Aliases remain linkable on the same installation. Never publish raw reports.

@@ -64,6 +64,29 @@ def exercise(agent, skill, lab):
         if (measured["projects"][slug]["reported_tokens"] != 110
                 or observed["projects"][slug]["observed_reads"]["sample-read"]["turns"] != 1):
             raise ValueError("Desktop readers disagreed")
+        # No remote or named registration. Use the installed artifact in an isolated Git fixture.
+        checkout = folder/"not-for-export"
+        (checkout/".git/objects").mkdir(parents=True)
+        (checkout/".git/HEAD").write_text("ref: refs/heads/main")
+        run(folder, [*cli, "local-git", "--enable"])
+        anonymous = dict(hook_event_name="UserPromptSubmit", cwd=str(checkout), session_id="fixture-private",
+                         turn_id="invisible", prompt="not-for-export")
+        hint = run(checkout, [script], anonymous)["hookSpecificOutput"]["additionalContext"]
+        if "project-" not in hint or "not-for-export" in hint:
+            raise ValueError("Unexpected alias context")
+        run(checkout, [script], dict(anonymous, hook_event_name="Stop"))
+        v3 = run(folder, [*cli, "report"])
+        alias, = [t for t in v3["turns"] if "/" not in t["project"]]
+        recovered = dict(alias, id="a"*64, via="recovered", recommended=[], level="unknown", model=None,
+                         desktop=dict(native["desktop"], reads=[]))
+        v3["turns"].append(recovered)
+        if v3["schema"] != "agentctl.daily.v3" or "not-for-export" in json.dumps(v3):
+            raise ValueError("Unexpected private data")
+        path.write_text(json.dumps(v3), encoding="utf-8")
+        skills = run(folder, [skill/"skill_manage.py", "daily", "--report", path])["projects"][alias["project"]]
+        usage = run(folder, [lab/"daily_audit.py", path])["projects"][alias["project"]]
+        if not skills["anonymous"] or skills["recovered"] != 1 or usage["recovered_tokens"] != 110:
+            raise ValueError("Anonymous v3 readers disagreed")
         return dict(offline=True, projects=report["projects"], turns=3, model_calls=0)
 
 

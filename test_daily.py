@@ -81,3 +81,34 @@ class TestDaily(unittest.TestCase):
         self.assertEqual(group["cache_percent"], 80)
         self.assertEqual(group["unmeasured_turns"], 1)
         self.assertEqual(group["desktop_status"], {"verified": 1, "pending": 1})
+
+    def recovery(self):
+        doc = self.desktop_doc()
+        name = "project-" + "c"*24
+        doc.update(schema="agentctl.daily.v3", projects=[name])
+        row = doc["turns"][0]
+        row.update(project=name, via="recovered", recommended=[], model=None, level="unknown")
+        row["desktop"]["reads"] = []
+        return doc
+
+    def test_anonymous_and_recovered_contract(self):
+        doc = validate(self.recovery())
+        with self.assertRaises(ValueError):
+            validate(dict(doc, schema="agentctl.daily.v2"))
+        row = doc["turns"][0]
+        for change in [dict(project="project-secret"), dict(project="project-"+"x"*24),
+                       dict(recommended=["private-skill"]), dict(model="gpt-6"),
+                       dict(desktop=dict(row["desktop"], reads=["secret"]))]:
+            with self.assertRaises(ValueError):
+                validate(dict(doc, turns=[dict(row, **change)]))
+
+    def test_recovered_totals_are_a_subset(self):
+        from daily_audit import summarize
+        doc = self.recovery()
+        row = doc["turns"][0]
+        doc["turns"].append(dict(row, id="c"*64, desktop=dict(row["desktop"], status="missing", usage=None)))
+        group, = summarize(validate(doc))["projects"].values()
+        self.assertTrue(group["anonymous"])
+        self.assertEqual(group["reported_tokens"], 107)
+        self.assertEqual((group["recovered_verified"], group["recovered_tokens"]), (1, 107))
+        self.assertEqual((group["unmeasured_turns"], group["recovered"], group["hook"]), (1, 2, 0))
