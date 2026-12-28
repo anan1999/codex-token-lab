@@ -13,7 +13,8 @@ def add(group, name, n):
 
 def accumulate(groups, key, turn):
     group = groups.setdefault(key, dict(
-        turns=0, hook=0, exec=0, desktop=0, started=0, stopped=0, interrupted=0,
+        turns=0, hook=0, exec=0, desktop=0, recovered=0, anonymous="/" not in turn["project"],
+        recovered_tokens=None, recovered_verified=0, started=0, stopped=0, interrupted=0,
         measured_turns=0, unmeasured_turns=0, reported_tokens=None, elapsed_ms=None,
         input_tokens=None, output_tokens=None, cached_input_tokens=None, reasoning_output_tokens=None,
         desktop_status={}, detailed_turns=0, detailed_input_tokens=None, cache_percent=None))
@@ -34,6 +35,9 @@ def accumulate(groups, key, turn):
     for name in ("input_tokens", "output_tokens"):
         add(group, name, counts[name])
         add(group, "reported_tokens", counts[name])
+    if turn["via"] == "recovered":
+        add(group, "recovered_verified", 1)
+        add(group, "recovered_tokens", counts["total_tokens"])
     if sample:
         add(group, "detailed_turns", 1)
         add(group, "detailed_input_tokens", counts["input_tokens"])
@@ -57,7 +61,7 @@ def summarize(doc):
         accumulate(weeks.setdefault(f"{year}-W{week:02d}", {}), project, turn)
     return dict(schema="token-lab.daily.v1", projects=projects, days_utc=days, weeks_utc=weeks,
                 scope="Sampled turns by UTC start. Cached and reasoning counts are subsets for detailed turns. "
-                      "Missing usage is unknown. Stop is not a pass. Durations can overlap.")
+                      "Recovered tokens are already included. Missing usage is unknown. Stop is not a pass. Durations can overlap.")
 
 
 def main():

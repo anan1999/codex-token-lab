@@ -69,13 +69,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/agentctl
-          ref: 6dd4e45b3bcad7f405617dea05fb7d4340509f42
+          ref: eaad34dbb95928c1dbed02d93806fded88a13f82
           path: .case/daily-agentctl
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/skillctl
-          ref: b105eded94296026db78d0955fd26c681ddb16f0
+          ref: a6c17393cfbe1ccb90682df269a39e779475ace4
           path: .case/daily-skillctl
           persist-credentials: false
       - run: cmp daily_report.py .case/daily-skillctl/daily_report.py
