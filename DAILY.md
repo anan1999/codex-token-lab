@@ -10,6 +10,16 @@ skillctl daily --report daily.json
 
 The audit groups sampled turns by project. It separates native hooks from protected CLI observations. A stopped turn is not a scored success. Missing usage stays unknown. The reported token sum covers only measured turns. Elapsed time sums observed durations, which may overlap. No prompts, answers or paths belong in the report. Keep even sanitized reports private.
 
+## Weekly evidence in v4
+
+Use `anan-agentctl daily weekly` for the complete journal week. For a portable sample, run the commands above and inspect `weeks_utc`. The daily export includes only the selected most recent rows. Compare the same ISO week and report scope across tools.
+
+- `reported_tokens` includes reconciled completed usage once. `reconciled_turns` counts the subset confirmed after an anomaly.
+- `partial_turns` and `partial_tokens` are observed interruption evidence, excluded from completed totals. A missing count remains null. Measured, partial and unmeasured buckets partition the sample.
+- `completed_coverage_percent` divides measured completed turns by stopped turns. A week without any stops has no coverage percentage.
+
+The integration exercise runs the three checkouts with disposable state. It checks a weekly aggregate and injects synthetic v4 counters to prove the readers keep 110 completed tokens separate from 110 interrupted tokens. No private transcript or claim of savings is part of the fixture.
+
 ## Three-project smoke test
 
 Run against trusted GitHub checkouts with the original GitHub origins. This test creates a temporary registry and disposable hooks file, runs the packaged observer directly and checks both consumers. It never edits your hook configuration or exercises Codex trust.

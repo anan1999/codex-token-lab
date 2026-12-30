@@ -40,6 +40,36 @@ class TestDaily(unittest.TestCase):
         self.assertEqual((group["started"], group["stopped"], group["interrupted"]), (1, 2, 1))
         self.assertEqual((group["reported_tokens"], group["unmeasured_turns"]), (34, 3))
 
+    def test_v4_evidence_requires_a_consistent_lifecycle(self):
+        doc = self.desktop_doc()
+        row = doc["turns"][0]
+        row["desktop"]["status"] = "partial"
+        row["state"] = "interrupted"
+        with self.assertRaises(ValueError):
+            validate(dict(doc, schema="agentctl.daily.v3"))
+        doc["schema"] = "agentctl.daily.v4"
+        validate(doc)
+        row["state"] = "stopped"
+        with self.assertRaises(ValueError):
+            validate(doc)
+        row["desktop"]["status"] = "reconciled"
+        validate(doc)
+        row["desktop"]["usage"] = None
+        with self.assertRaises(ValueError):
+            validate(doc)
+
+    def test_partial_separate_from_reconciled_and_coverage(self):
+        from daily_audit import summarize
+        doc = self.desktop_doc()
+        doc["schema"] = "agentctl.daily.v4"
+        row = doc["turns"][0]
+        row["desktop"]["status"] = "reconciled"
+        doc["turns"].append(dict(row, id="b"*64, state="interrupted",
+                                 desktop=dict(row["desktop"], status="partial")))
+        group = summarize(validate(doc))["projects"]["demo/one"]
+        self.assertEqual((group["partial_tokens"], group["reported_tokens"]), (107, 107))
+        self.assertEqual((group["reconciled_turns"], group["completed_coverage_percent"]), (1, 100))
+
     def desktop_doc(self):
         sample = dict(status="verified", events=2, reads=["real-read"],
                       usage=dict(input_tokens=100, cached_input_tokens=80, output_tokens=7,
