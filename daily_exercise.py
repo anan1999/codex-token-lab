@@ -87,6 +87,19 @@ def exercise(agent, skill, lab):
         usage = run(folder, [lab/"daily_audit.py", path])["projects"][alias["project"]]
         if not skills["anonymous"] or skills["recovered"] != 1 or usage["recovered_tokens"] != 110:
             raise ValueError("Anonymous v3 readers disagreed")
+        weekly = run(folder, [*cli, "weekly"])
+        if not weekly["current"]["total"] or weekly["savings_tokens"] is not None:
+            raise ValueError("Missing weekly evidence or unsupported savings")
+        v3["schema"] = "agentctl.daily.v4"
+        recovered["desktop"]["status"] = "reconciled"
+        v3["turns"].append(dict(recovered, id="b"*64, state="interrupted",
+                                desktop=dict(recovered["desktop"], status="partial")))
+        path.write_text(json.dumps(v3), encoding="utf-8")
+        weeks = run(folder, [skill/"skill_manage.py", "daily", "--report", path])["weeks_utc"]
+        usage = run(folder, [lab/"daily_audit.py", path])["projects"][alias["project"]]
+        if (sum(g.get(alias["project"], {}).get("partial", 0) for g in weeks.values()) != 1
+                or usage["partial_tokens"] != 110 or usage["reported_tokens"] != 110):
+            raise ValueError("Partial usage was lost or double counted")
         return dict(offline=True, projects=report["projects"], turns=3, model_calls=0)
 
 
