@@ -1,5 +1,7 @@
 # Codex Token Lab
 
+[Do skills improve answers or save tokens?](cases/skill-pairs/README.md) · Six project scenarios, 14 subscription calls and a separate log-helper comparison.
+
 [Daily Codex audit](DAILY.md) · Inspect measured Desktop and CLI usage by project, UTC day and ISO week.
 
 [Audit protected dispatches](BUDGET.md) offline. Track reported tokens, stops and local reservations separately across Codex and OpenAI Responses.
