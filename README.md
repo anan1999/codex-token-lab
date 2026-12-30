@@ -93,3 +93,4 @@ the variant controls only project instructions, skills, and one bounded log help
 behavior varies, use repeated runs before making strong claims. Compare token use only among
 variants that completed the task correctly.
 
+[Check skill suggestions in all three projects without calling a model](DAILY.md).

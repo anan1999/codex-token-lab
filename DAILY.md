@@ -66,3 +66,14 @@ The offline exercise also checks both consumers against a synthetic Desktop samp
 v3 adds pseudonymous project IDs and the `recovered` source. Existing v1 and v2 reports still work. Days and ISO weeks use the original turn start, even if reconciliation happened later. `recovered` counts recovered rows. `recovered_verified` and `recovered_tokens` cover only those with verified counters. These tokens already contribute to `reported_tokens`. Absent evidence remains unknown.
 
 Use `anan-agentctl daily doctor` to inspect the current thread before running `anan-agentctl daily report`. A report can reconcile missing completed turns in a bounded recent window. A recovered row cannot show that a hook fired. Aliases remain linkable on the same installation. Never publish raw reports.
+
+## Phase 1.9 · Check skill choices across all three projects
+
+```sh
+python exercise_choices.py ../agentctl ../skillctl
+python exercise_choices.py ../agentctl ../skillctl --report /private/new-run/results.json
+```
+
+Both commands run offline. The first uses synthetic counters. The second checks a trusted local [paired study](cases/skill-pairs/README.md) against its original inputs and needs the pinned history. The study must still be inside the 90-day window and the current public guides must match. Temporary origins and a private skills directory isolate the exercise from user configuration. Each project gets a relevant task and an unrelated translation request. The test compares the installed hook output, the agentctl preview, the skillctl reader, version diagnosis and the weekly counts. Neither passing the fixture nor replaying a historical study proves native Desktop activation or a new model outcome.
+
+The Phase 1.9 replay of the original private report selected all three relevant guides in the matched public checkouts, abstained on all three unrelated tasks and suggested one log excerpt. The hook and both previews agreed on six decisions. This check made no model calls and measured no additional token savings.

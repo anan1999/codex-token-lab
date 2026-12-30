@@ -69,16 +69,19 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/agentctl
-          ref: 611a87fbc3684c8bdadf3275626832417987de17
+          ref: 0f7b48bf3721c521b6128c3e24faecec4bc8b1c5
           path: .case/daily-agentctl
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/skillctl
-          ref: 5ac29004a35797fe52fd84859482955b0dad58c0
+          ref: 8b6ae5308d44eeb7050aa4ac5d2f4cd66f2a0777
           path: .case/daily-skillctl
           persist-credentials: false
       - run: cmp daily_report.py .case/daily-skillctl/daily_report.py
+      - run: cmp skill_choice.py .case/daily-skillctl/skill_choice.py
+      - run: cmp skill_choice.py .case/daily-agentctl/agentctl_data/skill_choice.py
+      - run: python -B -X utf8 exercise_choices.py .case/daily-agentctl .case/daily-skillctl
       - run: cmp skill_pairs.py .case/daily-skillctl/skill_pairs.py
       - run: cmp skill_pairs.py .case/daily-agentctl/agentctl_data/skill_pairs.py
       - run: python -B -X utf8 check_pairs.py .case/daily-agentctl .case/daily-skillctl
