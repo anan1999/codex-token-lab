@@ -94,3 +94,5 @@ behavior varies, use repeated runs before making strong claims. Compare token us
 variants that completed the task correctly.
 
 [Check skill suggestions in all three projects without calling a model](DAILY.md).
+
+[Six project questions used 18.90% fewer tokens with one lost check. See the benchmark and fallback.](cases/context/README.md)

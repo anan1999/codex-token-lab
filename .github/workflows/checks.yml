@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
@@ -69,16 +70,21 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/agentctl
-          ref: 0f7b48bf3721c521b6128c3e24faecec4bc8b1c5
+          ref: c510c4b2db7c040444b77464b11a310770f6cad0
+          fetch-depth: 0
           path: .case/daily-agentctl
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: anan1999/skillctl
-          ref: 8b6ae5308d44eeb7050aa4ac5d2f4cd66f2a0777
+          ref: c6a03781504dbc4472aaacc215b34678ba452704
+          fetch-depth: 0
           path: .case/daily-skillctl
           persist-credentials: false
       - run: cmp daily_report.py .case/daily-skillctl/daily_report.py
+      - run: cmp context_gate.py .case/daily-skillctl/context_gate.py
+      - run: cmp context_gate.py .case/daily-agentctl/agentctl_data/context_gate.py
+      - run: python -B -X utf8 exercise_pipeline.py .case/daily-agentctl .case/daily-skillctl
       - run: cmp skill_choice.py .case/daily-skillctl/skill_choice.py
       - run: cmp skill_choice.py .case/daily-agentctl/agentctl_data/skill_choice.py
       - run: python -B -X utf8 exercise_choices.py .case/daily-agentctl .case/daily-skillctl
