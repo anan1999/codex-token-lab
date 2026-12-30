@@ -10,6 +10,10 @@ skillctl daily --report daily.json
 
 The audit groups sampled turns by project. It separates native hooks from protected CLI observations. A stopped turn is not a scored success. Missing usage stays unknown. The reported token sum covers only measured turns. Elapsed time sums observed durations, which may overlap. No prompts, answers or paths belong in the report. Keep even sanitized reports private.
 
+## Paired skill checks
+
+See [six project scenarios](cases/skill-pairs/README.md) for the fixed comparison, subscription guard, limitations and private weekly import. Routine hooks do not launch trials.
+
 ## Weekly evidence in v4
 
 Use `anan-agentctl daily weekly` for the complete journal week. For a portable sample, run the commands above and inspect `weeks_utc`. The daily export includes only the selected most recent rows. Compare the same ISO week and report scope across tools.
